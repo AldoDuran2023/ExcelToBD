@@ -3,6 +3,10 @@ from werkzeug.utils import secure_filename
 import pandas as pd
 import numpy as np
 import os
+import re
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from werkzeug.utils import secure_filename
+from db import insert_dataframe, test_connection, friendly_error, ConnectionConfigError
 
 excel_bp = Blueprint('excel', __name__)
 
@@ -91,31 +95,48 @@ def process_data():
 
 @excel_bp.route('/insert-db', methods=['POST'])
 def insert_to_database():
-    """Simula la inserción a la base de datos"""
+    """Inserta los datos del Excel en PostgreSQL"""
     try:
         data = request.json
         filename = data.get('filename')
         selected_columns = data.get('columns', [])
-        table_name = data.get('table_name', 'mi_tabla')
+        table_name = (data.get('table_name') or '').strip()
 
-        filepath = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+        if not filename or not selected_columns or not table_name:
+            return jsonify({'error': 'Faltan parámetros'}), 400
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,62}', table_name):
+            return jsonify({'error': 'Nombre de tabla inválido (use letras, números y _)'}), 400
+
+        filepath = os.path.join(current_app.config['UPLOAD_FOLDER'], secure_filename(filename))
+        if not os.path.exists(filepath):
+            return jsonify({'error': 'Archivo no encontrado'}), 404
+
         df = pd.read_excel(filepath, usecols=selected_columns)
-        df = df.replace({pd.NA: None, np.nan: None})
-
-        if len(selected_columns) == 1:
-            tuplas = [(row[0],) for row in df.values]
-        else:
-            tuplas = [tuple(row) for row in df.values]
-
-        sql_example = f"INSERT INTO {table_name} ({', '.join(selected_columns)}) VALUES ({', '.join(['?' for _ in selected_columns])})"
+        inserted = insert_dataframe(df, table_name, data.get('connection'))
 
         return jsonify({
             'success': True,
-            'message': f'Se procesaron {len(tuplas)} registros correctamente',
-            'records_processed': len(tuplas),
-            'sql_example': sql_example,
-            'first_tuple_example': tuplas[0] if tuplas else None
+            'message': f'Se insertaron {inserted} registros en la tabla "{table_name}"',
+            'records_processed': inserted
         })
 
+    except ConnectionConfigError as e:
+        return jsonify({'error': str(e)}), 400
+    except OperationalError as e:
+        return jsonify({'error': friendly_error(e)}), 503
+    except SQLAlchemyError as e:
+        return jsonify({'error': 'Error de base de datos: ' + friendly_error(e)}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@excel_bp.route('/db/test', methods=['POST'])
+def db_test():
+    """Prueba una conexión sin insertar nada"""
+    try:
+        info = test_connection((request.json or {}).get('connection'))
+        return jsonify({'success': True, **info})
+    except ConnectionConfigError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': friendly_error(e)}), 503

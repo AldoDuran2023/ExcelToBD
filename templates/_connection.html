@@ -1,0 +1,31 @@
+<div class="lbl" style="margin-bottom:8px">Conexión</div>
+<div class="seg" id="connMode" data-value="local" role="group" aria-label="Tipo de conexión">
+  <button type="button" data-value="local" aria-pressed="true"><i class="bi bi-hdd-network"></i> Local (.env)</button>
+  <button type="button" data-value="custom" aria-pressed="false"><i class="bi bi-cloud"></i> Personalizada</button>
+</div>
+
+<div id="customConn" hidden style="margin-top:16px">
+  <div class="form-grid">
+    <div class="field c6"><label for="dbEngine">Motor</label>
+      <select class="select" id="dbEngine">
+        <option value="postgresql">PostgreSQL</option>
+        <option value="mysql">MySQL / MariaDB</option>
+        <option value="sqlite">SQLite (archivo)</option>
+        <option value="url">URL de conexión</option>
+      </select></div>
+    <div class="field c6 db-url" hidden><label for="dbUrl">URL</label><input class="input mono" id="dbUrl" placeholder="postgresql://user:pass@host:5432/db" spellcheck="false"></div>
+    <div class="field c6 db-file" hidden><label for="dbFile">Ruta del archivo</label><input class="input mono" id="dbFile" placeholder="datos.db"></div>
+    <div class="field c4 db-field"><label for="dbHost">Host</label><input class="input" id="dbHost" placeholder="db.miproyecto.supabase.co"></div>
+    <div class="field c2 db-field"><label for="dbPort">Puerto</label><input class="input" id="dbPort" placeholder="5432" inputmode="numeric"></div>
+    <div class="field c6 db-field"><label for="dbName">Base de datos</label><input class="input" id="dbName"></div>
+    <div class="field c3 db-field"><label for="dbUser">Usuario</label><input class="input" id="dbUser" autocomplete="off"></div>
+    <div class="field c3 db-field"><label for="dbPassword">Contraseña</label><input class="input" id="dbPassword" type="password" autocomplete="new-password"></div>
+    <label class="check c6 db-field"><input type="checkbox" id="dbSsl"> Usar SSL (recomendado en la nube)</label>
+  </div>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap">
+  <button class="btn btn-ghost btn-sm" id="testDbBtn" type="button"><i class="bi bi-plug"></i> Probar conexión</button>
+  <span id="dbStatus" class="small"></span>
+</div>
+<p class="hint" style="margin:10px 0 0"><i class="bi bi-shield-lock"></i> Se recuerda solo en esta pestaña y se borra al cerrarla.</p>

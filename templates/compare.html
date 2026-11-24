@@ -1,548 +1,199 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Comparador de Archivos Excel</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-</head>
-<body class="bg-light">
-    <div class="container py-5">
-        <div class="row justify-content-center">
-            <div class="col-lg-11">
-                <div class="card shadow">
-                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                        <div>
-                            <h3 class="mb-0"><i class="bi bi-arrow-left-right"></i> Comparador de Nombres con Correos</h3>
-                            <small>Compara participantes de dos archivos Excel y genera tuplas (nombre, correo)</small>
-                        </div>
-                        <div>
-                            <a href="/" class="btn btn-light btn-sm">
-                                <i class="bi bi-house"></i> Volver al Migrador
-                            </a>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        
-                        <!-- Paso 1: Subir archivos -->
-                        <div id="step1" class="step-container">
-                            <h5 class="text-success mb-3">Paso 1: Sube los dos archivos Excel</h5>
-                            
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label fw-bold">Archivo 1: Participantes del Evento</label>
-                                    <input type="file" class="form-control" id="file1" accept=".xlsx,.xls">
-                                    <small class="text-muted">Contiene los datos del evento</small>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label fw-bold">Archivo 2: Participantes con Correos</label>
-                                    <input type="file" class="form-control" id="file2" accept=".xlsx,.xls">
-                                    <small class="text-muted">Contiene los correos electrónicos</small>
-                                </div>
-                            </div>
+{% extends 'base.html' %}
+{% block title %}Cruzar archivos{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Cruzar nombres con correos</h1>
+  <p>Compara dos Excel por nombre, con tolerancia a errores de escritura, y recupera el correo de cada persona.</p>
+</header>
 
-                            <button class="btn btn-success" id="uploadBothBtn">
-                                <i class="bi bi-upload"></i> Subir Ambos Archivos
-                            </button>
-                        </div>
+<ol class="stepper" aria-label="Progreso">
+  <li><span>Archivos</span></li>
+  <li><span>Configuración</span></li>
+  <li><span>Resultados</span></li>
+</ol>
 
-                        <!-- Paso 2: Configurar comparación -->
-                        <div id="step2" class="step-container d-none">
-                            <h5 class="text-success mb-3">Paso 2: Configura la comparación</h5>
-                            
-                            <div class="row mb-4">
-                                <div class="col-md-6">
-                                    <div class="card">
-                                        <div class="card-header bg-primary text-white">
-                                            <strong>Archivo 1: <span id="file1Name"></span></strong>
-                                            <div><small>Total de filas: <span id="file1Rows"></span></small></div>
-                                        </div>
-                                        <div class="card-body">
-                                            <div class="mb-3">
-                                                <label class="form-label fw-bold">Columna con nombres:</label>
-                                                <select class="form-select" id="nameColumn1">
-                                                    <option value="">Selecciona una columna</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                
-                                <div class="col-md-6">
-                                    <div class="card">
-                                        <div class="card-header bg-info text-white">
-                                            <strong>Archivo 2: <span id="file2Name"></span></strong>
-                                            <div><small>Total de filas: <span id="file2Rows"></span></small></div>
-                                        </div>
-                                        <div class="card-body">
-                                            <div class="mb-3">
-                                                <label class="form-label fw-bold">Columna con nombres:</label>
-                                                <select class="form-select" id="nameColumn2">
-                                                    <option value="">Selecciona una columna</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="card mb-3">
-                                <div class="card-header bg-warning">
-                                    <strong>Configuración de Correos</strong>
-                                </div>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">¿En qué archivo están los correos?</label>
-                                            <select class="form-select" id="emailSource">
-                                                <option value="file1">Archivo 1</option>
-                                                <option value="file2" selected>Archivo 2</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">Columna con correos:</label>
-                                            <select class="form-select" id="emailColumn">
-                                                <option value="">Selecciona una columna</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="card mb-3">
-                                <div class="card-body">
-                                    <label class="form-label fw-bold">Umbral de similitud (0.0 - 1.0):</label>
-                                    <input type="range" class="form-range" id="threshold" min="0.5" max="1" step="0.05" value="0.85">
-                                    <div class="text-center">
-                                        <span class="badge bg-secondary" id="thresholdValue">0.85</span>
-                                        <small class="d-block text-muted">Mayor valor = comparación más estricta</small>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="mt-3">
-                                <button class="btn btn-secondary me-2" id="backBtn1">
-                                    <i class="bi bi-arrow-left"></i> Volver
-                                </button>
-                                <button class="btn btn-success" id="compareBtn">
-                                    <i class="bi bi-search"></i> Comparar Archivos
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Paso 3: Resultados -->
-                        <div id="step3" class="step-container d-none">
-                            <h5 class="text-success mb-3">Paso 3: Resultados de la Comparación</h5>
-                            
-                            <div class="row mb-4">
-                                <div class="col-md-3">
-                                    <div class="card text-center">
-                                        <div class="card-body">
-                                            <h4 class="text-success" id="matchCount">0</h4>
-                                            <small>Coincidencias</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card text-center">
-                                        <div class="card-body">
-                                            <h4 class="text-danger" id="noMatchCount">0</h4>
-                                            <small>Sin Coincidencias</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card text-center">
-                                        <div class="card-body">
-                                            <h4 class="text-primary" id="totalCount">0</h4>
-                                            <small>Total Procesados</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="card text-center">
-                                        <div class="card-body">
-                                            <h4 class="text-info" id="matchPercentage">0%</h4>
-                                            <small>Porcentaje de Éxito</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="alert alert-info mb-4" id="completeInfo">
-                                <i class="bi bi-info-circle"></i> 
-                                <strong>Completar Correos:</strong> 
-                                <span id="completeInfoText"></span>
-                            </div>
-
-                            <ul class="nav nav-tabs mb-3" id="resultTabs" role="tablist">
-                                <li class="nav-item" role="presentation">
-                                    <button class="nav-link active" id="matches-tab" data-bs-toggle="tab" data-bs-target="#matches" type="button">
-                                        <i class="bi bi-check-circle"></i> Coincidencias
-                                    </button>
-                                </li>
-                                <li class="nav-item" role="presentation">
-                                    <button class="nav-link" id="no-matches-tab" data-bs-toggle="tab" data-bs-target="#no-matches" type="button">
-                                        <i class="bi bi-x-circle"></i> Sin Coincidencias
-                                    </button>
-                                </li>
-                                <li class="nav-item" role="presentation">
-                                    <button class="nav-link" id="tuplas-tab" data-bs-toggle="tab" data-bs-target="#tuplas" type="button">
-                                        <i class="bi bi-code-square"></i> Tuplas Generadas
-                                    </button>
-                                </li>
-                            </ul>
-
-                            <div class="tab-content" id="resultTabContent">
-                                <!-- Coincidencias -->
-                                <div class="tab-pane fade show active" id="matches" role="tabpanel">
-                                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                                        <table class="table table-sm table-striped table-hover">
-                                            <thead class="table-success sticky-top">
-                                                <tr>
-                                                    <th>#</th>
-                                                    <th>Nombre</th>
-                                                    <th>Correo</th>
-                                                    <th>Coincidió con</th>
-                                                    <th>Similitud</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="matchesTableBody"></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                                <!-- Sin Coincidencias -->
-                                <div class="tab-pane fade" id="no-matches" role="tabpanel">
-                                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                                        <table class="table table-sm table-striped table-hover">
-                                            <thead class="table-danger sticky-top">
-                                                <tr>
-                                                    <th>#</th>
-                                                    <th>Nombre</th>
-                                                    <th>Correo</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="noMatchesTableBody"></tbody>
-                                        </table>
-                                    </div>
-                                </div>
-
-                                <!-- Tuplas -->
-                                <div class="tab-pane fade" id="tuplas" role="tabpanel">
-                                    <div class="alert alert-info">
-                                        <strong>Formato de tuplas generadas:</strong> (nombre, correo)
-                                    </div>
-                                    <div style="max-height: 400px; overflow-y: auto;">
-                                        <pre id="tuplasOutput" class="bg-light p-3 rounded"></pre>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="mt-4">
-                                <button class="btn btn-secondary me-2" id="backBtn2">
-                                    <i class="bi bi-arrow-left"></i> Volver
-                                </button>
-                                <button class="btn btn-primary me-2" id="exportBtn">
-                                    <i class="bi bi-download"></i> Exportar Resultados
-                                </button>
-                                <button class="btn btn-success me-2" id="copyTuplasBtn">
-                                    <i class="bi bi-clipboard"></i> Copiar Tuplas
-                                </button>
-                                <button class="btn btn-warning" id="completeEmailsBtn">
-                                    <i class="bi bi-envelope-plus"></i> Completar Correos en Archivo
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Spinner de carga -->
-                        <div id="loadingSpinner" class="text-center d-none my-4">
-                            <div class="spinner-border text-success" role="status">
-                                <span class="visually-hidden">Procesando...</span>
-                            </div>
-                            <p class="mt-2">Comparando archivos...</p>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-        </div>
+<!-- PASO 1 -->
+<section class="panel" data-step="1">
+  <div class="grid-2">
+    <div>
+      <span class="role a">Archivo 1</span>
+      <label class="drop" id="drop1">
+        <input type="file" id="file1" accept=".xlsx,.xls">
+        <div class="ico"><i class="bi bi-people"></i></div>
+        <b>Participantes del evento</b>
+        <span class="muted">Arrastra o haz clic para elegir</span>
+        <div class="file-info"><i class="bi bi-check-circle-fill" style="color:var(--ok)"></i><span class="fname"></span><span class="muted fsize"></span></div>
+      </label>
     </div>
+    <div>
+      <span class="role b">Archivo 2</span>
+      <label class="drop" id="drop2">
+        <input type="file" id="file2" accept=".xlsx,.xls">
+        <div class="ico"><i class="bi bi-envelope-at"></i></div>
+        <b>Listado con correos</b>
+        <span class="muted">Arrastra o haz clic para elegir</span>
+        <div class="file-info"><i class="bi bi-check-circle-fill" style="color:var(--ok)"></i><span class="fname"></span><span class="muted fsize"></span></div>
+      </label>
+    </div>
+  </div>
+  <div class="actions"><button class="btn btn-primary btn-lg" id="uploadBothBtn" disabled><i class="bi bi-search"></i> Analizar archivos</button></div>
+</section>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        let filesData = {};
-        let comparisonResults = null;
+<!-- PASO 2 -->
+<section class="panel" data-step="2" hidden>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-h"><div><span class="role a" style="margin:0 0 6px">Archivo 1</span><h3 id="file1Name" style="word-break:break-all"></h3></div><span class="pill"><b id="file1Rows">0</b> filas</span></div>
+      <div class="card-b"><div class="field"><label for="nameColumn1">Columna con nombres</label><select class="select" id="nameColumn1"></select></div></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><span class="role b" style="margin:0 0 6px">Archivo 2</span><h3 id="file2Name" style="word-break:break-all"></h3></div><span class="pill"><b id="file2Rows">0</b> filas</span></div>
+      <div class="card-b"><div class="field"><label for="nameColumn2">Columna con nombres</label><select class="select" id="nameColumn2"></select></div></div>
+    </div>
+  </div>
 
-        // Actualizar valor del umbral
-        document.getElementById('threshold').addEventListener('input', (e) => {
-            document.getElementById('thresholdValue').textContent = e.target.value;
-        });
+  <div class="grid-2" style="margin-top:20px">
+    <div class="card">
+      <div class="card-h"><h3>¿Dónde están los correos?</h3></div>
+      <div class="card-b stack" style="gap:16px">
+        <div class="seg" id="emailSegment" data-value="file2" role="group" aria-label="Archivo con correos">
+          <button type="button" data-value="file1" aria-pressed="false">Archivo 1</button>
+          <button type="button" data-value="file2" aria-pressed="true">Archivo 2</button>
+        </div>
+        <div class="field"><label for="emailColumn">Columna de correos</label><select class="select" id="emailColumn"></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Tolerancia del cruce</h3><span class="pill info mono" id="thresholdValue">85%</span></div>
+      <div class="card-b">
+        <input type="range" id="threshold" min="0.5" max="1" step="0.05" value="0.85" aria-label="Umbral de similitud">
+        <div style="display:flex;justify-content:space-between" class="hint"><span>Flexible</span><span>Estricto</span></div>
+        <p class="hint" style="margin:12px 0 0" id="thresholdHelp"></p>
+      </div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-ghost" id="backBtn1"><i class="bi bi-arrow-left"></i> Volver</button>
+    <button class="btn btn-primary" id="compareBtn"><i class="bi bi-intersect"></i> Comparar</button>
+  </div>
+</section>
 
-        // Actualizar columnas de correo según la fuente seleccionada
-        document.getElementById('emailSource').addEventListener('change', updateEmailColumns);
+<!-- PASO 3 -->
+<section class="panel" data-step="3" hidden>
+  <div class="stats">
+    <div class="stat" style="--c:var(--ok)"><b id="matchCount">0</b><span>Coincidencias</span></div>
+    <div class="stat" style="--c:var(--err)"><b id="noMatchCount">0</b><span>Sin coincidencia</span></div>
+    <div class="stat" style="--c:var(--info)"><b id="totalCount">0</b><span>Registros evaluados</span></div>
+    <div class="stat" style="--c:var(--accent)"><b id="matchPercentage">0%</b><span>Tasa de éxito</span></div>
+  </div>
 
-        function updateEmailColumns() {
-            const emailSource = document.getElementById('emailSource').value;
-            const emailColumn = document.getElementById('emailColumn');
-            const columns = emailSource === 'file1' ? filesData.file1.columns : filesData.file2.columns;
-            
-            emailColumn.innerHTML = '<option value="">Selecciona una columna</option>';
-            columns.forEach(col => {
-                emailColumn.innerHTML += `<option value="${col}">${col}</option>`;
-            });
-        }
+  <div class="callout"><i class="bi bi-lightbulb"></i><div id="completeInfoText"></div></div>
 
-        // Paso 1: Subir archivos
-        document.getElementById('uploadBothBtn').addEventListener('click', async () => {
-            const file1Input = document.getElementById('file1');
-            const file2Input = document.getElementById('file2');
+  <div class="card"><div class="card-b" id="resultTabs">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="matches"><i class="bi bi-check2-circle"></i> Coincidencias <span class="count" id="cMatches">0</span></button>
+      <button role="tab" aria-selected="false" aria-controls="no-matches"><i class="bi bi-x-circle"></i> Sin coincidencia <span class="count" id="cNo">0</span></button>
+      <button role="tab" aria-selected="false" aria-controls="tuplas"><i class="bi bi-braces"></i> Tuplas</button>
+    </div>
+    <div id="matches"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Nombre</th><th>Correo</th><th>Coincidió con</th><th>Similitud</th></tr></thead><tbody id="matchesTableBody"></tbody></table></div></div>
+    <div id="no-matches" hidden><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Nombre</th><th>Correo</th></tr></thead><tbody id="noMatchesTableBody"></tbody></table></div></div>
+    <div id="tuplas" hidden><pre class="code" id="tuplasOutput"></pre></div>
+  </div></div>
 
-            if (!file1Input.files[0] || !file2Input.files[0]) {
-                alert('Por favor selecciona ambos archivos');
-                return;
-            }
+  <div class="actions">
+    <button class="btn btn-ghost" id="backBtn2"><i class="bi bi-arrow-left"></i> Ajustar</button>
+    <span class="spacer"></span>
+    <button class="btn btn-ghost" id="copyTuplasBtn"><i class="bi bi-clipboard"></i> Copiar tuplas</button>
+    <button class="btn btn-ghost" id="exportBtn"><i class="bi bi-download"></i> Exportar resultados</button>
+    <button class="btn btn-accent" id="completeEmailsBtn"><i class="bi bi-envelope-plus"></i> Completar correos</button>
+  </div>
+</section>
+{% endblock %}
 
-            const formData = new FormData();
-            formData.append('file1', file1Input.files[0]);
-            formData.append('file2', file2Input.files[0]);
+{% block scripts %}
+<script>
+const go = createSteps(3);
+let filesData = {}, results = null;
+const opt = (cols, ph) => `<option value="">${ph}</option>` + cols.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+/* Sugerir columnas por palabra clave */
+const guess = (cols, re) => cols.find((c) => re.test(String(c))) || '';
 
-            showLoading(true);
+/* Paso 1 */
+const ready = () => ($('#uploadBothBtn').disabled = !($('#file1').files[0] && $('#file2').files[0]));
+initDropzone($('#drop1'), ready); initDropzone($('#drop2'), ready);
+$('#uploadBothBtn').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+  const form = new FormData();
+  form.append('file1', $('#file1').files[0]); form.append('file2', $('#file2').files[0]);
+  try {
+    filesData = await api('/compare/upload-files', { form });
+    const { file1, file2 } = filesData;
+    $('#file1Name').textContent = file1.filename.replace(/^file1_/, ''); $('#file2Name').textContent = file2.filename.replace(/^file2_/, '');
+    $('#file1Rows').textContent = file1.total_rows.toLocaleString('es'); $('#file2Rows').textContent = file2.total_rows.toLocaleString('es');
+    $('#nameColumn1').innerHTML = opt(file1.columns, 'Selecciona…'); $('#nameColumn2').innerHTML = opt(file2.columns, 'Selecciona…');
+    $('#nameColumn1').value = guess(file1.columns, /nombre|name|particip/i); $('#nameColumn2').value = guess(file2.columns, /nombre|name|particip/i);
+    updateEmailColumns(); go(2);
+  } catch (err) { toast(err.message, 'err'); }
+}));
 
-            try {
-                const response = await fetch('/compare/upload-files', {
-                    method: 'POST',
-                    body: formData
-                });
+/* Paso 2 */
+function emailSource() { return $('#emailSegment').dataset.value; }
+function updateEmailColumns() {
+  const cols = filesData[emailSource()].columns;
+  $('#emailColumn').innerHTML = opt(cols, 'Selecciona…');
+  $('#emailColumn').value = guess(cols, /correo|mail/i);
+}
+initSeg($('#emailSegment'), updateEmailColumns);
+function updateThreshold() {
+  const v = +$('#threshold').value; $('#thresholdValue').textContent = Math.round(v * 100) + '%';
+  $('#thresholdHelp').textContent = v >= 0.95 ? 'Casi idéntico: solo difiere en mayúsculas o espacios.' : v >= 0.8 ? 'Tolera pequeñas erratas, como una letra de más o de menos.' : 'Muy flexible: puede emparejar nombres distintos. Revisa los resultados.';
+}
+$('#threshold').addEventListener('input', updateThreshold); updateThreshold();
 
-                const data = await response.json();
+$('#compareBtn').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+  const n1 = $('#nameColumn1').value, n2 = $('#nameColumn2').value, em = $('#emailColumn').value;
+  if (!n1 || !n2 || !em) return toast('Selecciona las columnas de nombres y de correo.', 'err');
+  try {
+    results = await api('/compare/process', { json: { filename1: filesData.file1.filename, filename2: filesData.file2.filename, name_column1: n1, name_column2: n2, email_column: em, email_source: emailSource(), threshold: $('#threshold').value } });
+    display(results); go(3);
+  } catch (err) { toast(err.message, 'err'); }
+}));
+$('#backBtn1').onclick = () => go(1); $('#backBtn2').onclick = () => go(2);
 
-                if (data.success) {
-                    filesData = data;
-                    
-                    // Llenar información de archivos
-                    document.getElementById('file1Name').textContent = data.file1.filename;
-                    document.getElementById('file2Name').textContent = data.file2.filename;
-                    document.getElementById('file1Rows').textContent = data.file1.total_rows;
-                    document.getElementById('file2Rows').textContent = data.file2.total_rows;
+/* Paso 3 */
+const empty = (txt) => `<tr><td colspan="5"><div class="empty">${txt}</div></td></tr>`;
+function display(d) {
+  const s = d.statistics;
+  $('#matchCount').textContent = s.matches_found; $('#noMatchCount').textContent = s.no_matches;
+  $('#totalCount').textContent = s.matches_found + s.no_matches; $('#matchPercentage').textContent = s.match_percentage + '%';
+  $('#cMatches').textContent = d.matches.length; $('#cNo').textContent = d.no_matches.length;
+  const target = emailSource() === 'file1' ? 'Archivo 2' : 'Archivo 1';
+  $('#completeInfoText').innerHTML = `<b>Siguiente paso:</b> «Completar correos» genera una copia del <b>${target}</b> con una columna <span class="mono">Correo</span> rellenada con estas coincidencias.`;
+  $('#matchesTableBody').innerHTML = d.matches.length ? d.matches.map((m, i) => `<tr><td class="num">${i + 1}</td><td>${esc(m.nombre)}</td><td>${m.correo ? esc(m.correo) : '<span class="muted">Sin correo</span>'}</td><td>${esc(m.matched_with)}</td>
+    <td><div class="bar"><div class="bar-track"><i style="width:${m.similarity * 100}%;background:${m.similarity >= .95 ? 'var(--ok)' : 'var(--accent)'}"></i></div><span class="mono">${(m.similarity * 100).toFixed(0)}%</span></div></td></tr>`).join('') : empty('Ninguna coincidencia. Prueba bajando la tolerancia.');
+  $('#noMatchesTableBody').innerHTML = d.no_matches.length ? d.no_matches.map((m, i) => `<tr><td class="num">${i + 1}</td><td>${esc(m.nombre)}</td><td><span class="pill err">Sin correo</span></td></tr>`).join('') : empty('Todos los registros encontraron pareja 🎉');
+  $('#tuplasOutput').textContent = d.tuplas.map((t) => JSON.stringify(t)).join(',\n');
+}
+initTabs($('#resultTabs'));
 
-                    // Llenar selectores de columnas
-                    const nameColumn1 = document.getElementById('nameColumn1');
-                    const nameColumn2 = document.getElementById('nameColumn2');
-
-                    nameColumn1.innerHTML = '<option value="">Selecciona una columna</option>';
-                    nameColumn2.innerHTML = '<option value="">Selecciona una columna</option>';
-
-                    data.file1.columns.forEach(col => {
-                        nameColumn1.innerHTML += `<option value="${col}">${col}</option>`;
-                    });
-
-                    data.file2.columns.forEach(col => {
-                        nameColumn2.innerHTML += `<option value="${col}">${col}</option>`;
-                    });
-
-                    updateEmailColumns();
-
-                    showStep(2);
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error al subir archivos: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        // Paso 2: Comparar
-        document.getElementById('compareBtn').addEventListener('click', async () => {
-            const nameColumn1 = document.getElementById('nameColumn1').value;
-            const nameColumn2 = document.getElementById('nameColumn2').value;
-            const emailColumn = document.getElementById('emailColumn').value;
-            const emailSource = document.getElementById('emailSource').value;
-            const threshold = document.getElementById('threshold').value;
-
-            if (!nameColumn1 || !nameColumn2 || !emailColumn) {
-                alert('Por favor completa todos los campos');
-                return;
-            }
-
-            showLoading(true);
-
-            try {
-                const response = await fetch('/compare/process', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        filename1: filesData.file1.filename,
-                        filename2: filesData.file2.filename,
-                        name_column1: nameColumn1,
-                        name_column2: nameColumn2,
-                        email_column: emailColumn,
-                        email_source: emailSource,
-                        threshold: threshold
-                    })
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    comparisonResults = data;
-                    displayResults(data);
-                    showStep(3);
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error al comparar: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        function displayResults(data) {
-            // Estadísticas
-            document.getElementById('matchCount').textContent = data.statistics.matches_found;
-            document.getElementById('noMatchCount').textContent = data.statistics.no_matches;
-            document.getElementById('totalCount').textContent = data.statistics.total_file1;
-            document.getElementById('matchPercentage').textContent = data.statistics.match_percentage + '%';
-
-            // Tabla de coincidencias
-            const matchesBody = document.getElementById('matchesTableBody');
-            matchesBody.innerHTML = '';
-            data.matches.forEach((match, index) => {
-                matchesBody.innerHTML += `
-                    <tr>
-                        <td>${index + 1}</td>
-                        <td>${match.nombre}</td>
-                        <td>${match.correo || '<span class="text-muted">Sin correo</span>'}</td>
-                        <td>${match.matched_with}</td>
-                        <td><span class="badge bg-success">${(match.similarity * 100).toFixed(1)}%</span></td>
-                    </tr>
-                `;
-            });
-
-            // Tabla de no coincidencias
-            const noMatchesBody = document.getElementById('noMatchesTableBody');
-            noMatchesBody.innerHTML = '';
-            data.no_matches.forEach((item, index) => {
-                noMatchesBody.innerHTML += `
-                    <tr>
-                        <td>${index + 1}</td>
-                        <td>${item.nombre}</td>
-                        <td><span class="text-muted badge bg-secondary">None</span></td>
-                    </tr>
-                `;
-            });
-
-            // Tuplas
-            const tuplasOutput = document.getElementById('tuplasOutput');
-            tuplasOutput.textContent = data.tuplas.map(t => JSON.stringify(t)).join(',\n');
-        }
-
-        // Exportar resultados
-        document.getElementById('exportBtn').addEventListener('click', async () => {
-            showLoading(true);
-
-            try {
-                const response = await fetch('/compare/export', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(comparisonResults)
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    alert(data.message);
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error al exportar: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        // Copiar tuplas
-        document.getElementById('copyTuplasBtn').addEventListener('click', () => {
-            const tuplas = document.getElementById('tuplasOutput').textContent;
-            navigator.clipboard.writeText(tuplas).then(() => {
-                alert('Tuplas copiadas al portapapeles');
-            });
-        });
-
-        // Completar correos en archivo
-        document.getElementById('completeEmailsBtn').addEventListener('click', async () => {
-            const emailSource = document.getElementById('emailSource').value;
-            const targetFile = emailSource === 'file1' ? 'Archivo 2' : 'Archivo 1';
-            
-            if (!confirm(`¿Deseas crear un nuevo archivo Excel de ${targetFile} con los correos completados?`)) {
-                return;
-            }
-
-            showLoading(true);
-
-            try {
-                const response = await fetch('/compare/complete-emails', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        filename1: filesData.file1.filename,
-                        filename2: filesData.file2.filename,
-                        name_column1: document.getElementById('nameColumn1').value,
-                        name_column2: document.getElementById('nameColumn2').value,
-                        email_column: document.getElementById('emailColumn').value,
-                        email_source: emailSource,
-                        matches: comparisonResults.matches,
-                        threshold: document.getElementById('threshold').value
-                    })
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    const stats = data.statistics;
-                    alert(
-                        `✅ ${data.message}\n\n` +
-                        `📊 Estadísticas:\n` +
-                        `• Total de filas: ${stats.total_rows}\n` +
-                        `• Correos completados: ${stats.completed_emails}\n` +
-                        `• Porcentaje: ${stats.completion_percentage}%\n\n` +
-                        `📁 Archivo generado: ${data.filename}\n` +
-                        `Se ha guardado en la carpeta 'uploads'`
-                    );
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error al completar correos: ' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        // Navegación
-        document.getElementById('backBtn1').addEventListener('click', () => showStep(1));
-        document.getElementById('backBtn2').addEventListener('click', () => showStep(2));
-
-        // Funciones auxiliares
-        function showStep(step) {
-            document.querySelectorAll('.step-container').forEach(el => el.classList.add('d-none'));
-            document.getElementById(`step${step}`).classList.remove('d-none');
-        }
-
-        function showLoading(show) {
-            document.getElementById('loadingSpinner').classList.toggle('d-none', !show);
-        }
-    </script>
-</body>
-</html>
+$('#copyTuplasBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#tuplasOutput').textContent); toast('Tuplas copiadas al portapapeles', 'ok'); }
+  catch { toast('No se pudo copiar', 'err'); }
+});
+$('#exportBtn').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+  try { const d = await api('/compare/export', { json: results }); toast(`${d.message}: uploads/${d.filename}`, 'ok'); }
+  catch (err) { toast(err.message, 'err'); }
+}));
+$('#completeEmailsBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget, target = emailSource() === 'file1' ? 'Archivo 2' : 'Archivo 1';
+  const ok = await confirmDialog({ title: 'Completar correos', message: `Se creará un nuevo Excel del ${target} con los correos completados. El original no se modifica.`, okText: 'Crear archivo' });
+  if (!ok) return;
+  withBusy(btn, async () => {
+    try {
+      const d = await api('/compare/complete-emails', { json: { filename1: filesData.file1.filename, filename2: filesData.file2.filename, name_column1: $('#nameColumn1').value, name_column2: $('#nameColumn2').value, email_column: $('#emailColumn').value, email_source: emailSource(), matches: results.matches, threshold: $('#threshold').value } });
+      const st = d.statistics;
+      toast(`Archivo generado: uploads/${d.filename}\n${st.completed_emails} de ${st.total_rows} correos completados (${st.completion_percentage}%)`, 'ok', 8000);
+    } catch (err) { toast(err.message, 'err'); }
+  });
+});
+</script>
+{% endblock %}

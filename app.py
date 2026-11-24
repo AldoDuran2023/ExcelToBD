@@ -1,9 +1,12 @@
 from flask import Flask, render_template, request, jsonify
 from routes.excel_routes import excel_bp
 import os
+from dotenv import load_dotenv
+load_dotenv()
 import pandas as pd
 from werkzeug.utils import secure_filename
 from routes.compare import compare_bp
+from routes.sql_routes import sql_bp
 
 app = Flask(__name__)
 
@@ -18,6 +21,7 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # Registrar blueprint
 app.register_blueprint(excel_bp)
 app.register_blueprint(compare_bp)
+app.register_blueprint(sql_bp)
 
 if __name__ == '__main__':
     app.run(debug=True)

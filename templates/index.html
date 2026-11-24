@@ -1,404 +1,178 @@
-<!DOCTYPE html>
-<html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Migrador de Excel a BD</title>
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
-    />
-  </head>
-  <body class="bg-light">
-    <div class="container py-5">
-      <div class="row justify-content-center">
-        <div class="col-lg-10">
-          <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-              <h3 class="mb-0">
-                <i class="bi bi-file-earmark-excel"></i> Migrador de Excel a
-                Base de Datos
-              </h3>
-            </div>
-            <div>
-              <a href="/compare" class="btn btn-light btn-sm">
-                <i class="bi bi-arrow-left-right"></i> Ir al Comparador
-              </a>
-            </div>
-            <div class="card-body">
-              <!-- Paso 1: Subir archivo -->
-              <div id="step1" class="step-container">
-                <h5 class="text-primary mb-3">
-                  Paso 1: Selecciona tu archivo Excel
-                </h5>
-                <div class="mb-3">
-                  <input
-                    type="file"
-                    class="form-control"
-                    id="excelFile"
-                    accept=".xlsx,.xls"
-                  />
-                </div>
-                <button class="btn btn-primary" id="uploadBtn">
-                  <i class="bi bi-upload"></i> Subir Archivo
-                </button>
-              </div>
+{% extends 'base.html' %}
+{% block title %}Migrar a base de datos{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Migrar Excel a base de datos</h1>
+  <p>Sube una hoja de cálculo, elige las columnas que necesitas y envíalas a PostgreSQL, MySQL o SQLite, local o en la nube.</p>
+</header>
 
-              <!-- Paso 2: Seleccionar columnas -->
-              <div id="step2" class="step-container d-none">
-                <h5 class="text-primary mb-3">
-                  Paso 2: Selecciona las columnas a importar
-                </h5>
-                <div class="alert alert-info">
-                  <strong>Total de filas:</strong> <span id="totalRows">0</span>
-                </div>
+<ol class="stepper" aria-label="Progreso">
+  <li><span>Archivo</span></li>
+  <li><span>Columnas</span></li>
+  <li><span>Destino</span></li>
+</ol>
 
-                <div class="mb-3">
-                  <label class="form-label fw-bold"
-                    >Columnas disponibles:</label
-                  >
-                  <div
-                    id="columnsContainer"
-                    class="border rounded p-3 bg-white"
-                  >
-                    <!-- Las columnas se cargarán aquí -->
-                  </div>
-                </div>
+<!-- PASO 1 -->
+<section class="panel" data-step="1">
+<div class="grid-intro">
+  <div>
+  <label class="drop" id="drop">
+    <input type="file" id="excelFile" accept=".xlsx,.xls">
+    <div class="ico"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+    <b>Arrastra tu Excel aquí</b>
+    <span class="muted">o haz clic para buscarlo · .xlsx / .xls · máx. 16 MB</span>
+    <div class="file-info"><i class="bi bi-check-circle-fill" style="color:var(--ok)"></i><span class="fname"></span><span class="muted fsize"></span></div>
+  </label>
+  <div class="actions"><button class="btn btn-primary btn-lg" id="uploadBtn" disabled><i class="bi bi-search"></i> Analizar archivo</button></div>
+  </div>
+  <aside class="card tips">
+    <div class="card-h"><h3>Cómo funciona</h3></div>
+    <ol class="how">
+      <li><b>Sube</b> tu hoja de cálculo. La primera fila se usa como nombres de columna.</li>
+      <li><b>Elige</b> qué columnas importar y revisa la vista previa.</li>
+      <li><b>Conecta</b> a PostgreSQL, MySQL o SQLite y crea la tabla automáticamente.</li>
+    </ol>
+    <div class="card-b" style="padding-top:0">
+      <div class="callout" style="margin:0"><i class="bi bi-terminal"></i><div>¿Ya tienes un script <b>.sql</b>? Pégalo y ejecútalo en <a href="/sql" style="color:inherit;font-weight:700">Script SQL</a>.</div></div>
+    </div>
+  </aside>
+</div>
+</section>
 
-                <div class="mb-3">
-                  <label class="form-label fw-bold"
-                    >Nombre de la tabla destino:</label
-                  >
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="tableName"
-                    placeholder="mi_tabla"
-                    value="mi_tabla"
-                  />
-                </div>
+<!-- PASO 2 -->
+<section class="panel" data-step="2" hidden>
+  <div class="card">
+    <div class="card-h">
+      <div><h3>Elige las columnas a importar</h3><small>Las desmarcadas se ignorarán</small></div>
+      <div class="meta"><span class="pill info"><i class="bi bi-file-earmark-excel"></i> <span id="fileLabel"></span></span><span class="pill"><b id="totalRows">0</b> filas</span></div>
+    </div>
+    <div class="card-b">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+        <span class="lbl"><span id="selCount">0</span> columnas seleccionadas</span>
+        <div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" id="selAll">Todas</button><button class="btn btn-ghost btn-sm" id="selNone">Ninguna</button></div>
+      </div>
+      <div class="chips" id="columnsContainer"></div>
+      <div class="divider"></div>
+      <div class="lbl" style="margin-bottom:10px">Vista previa · primeras filas</div>
+      <div class="tbl-wrap"><table id="previewTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-ghost" id="backBtn"><i class="bi bi-arrow-left"></i> Volver</button>
+    <button class="btn btn-primary" id="processBtn">Continuar <i class="bi bi-arrow-right"></i></button>
+  </div>
+</section>
 
-                <h6 class="mt-4 mb-3">Vista previa de datos:</h6>
-                <div
-                  class="table-responsive"
-                  style="max-height: 300px; overflow-y: auto"
-                >
-                  <table
-                    class="table table-sm table-striped table-bordered"
-                    id="previewTable"
-                  >
-                    <thead class="table-dark"></thead>
-                    <tbody></tbody>
-                  </table>
-                </div>
-
-                <div class="mt-3">
-                  <button class="btn btn-secondary me-2" id="backBtn">
-                    <i class="bi bi-arrow-left"></i> Volver
-                  </button>
-                  <button class="btn btn-success" id="processBtn">
-                    <i class="bi bi-gear"></i> Procesar Datos
-                  </button>
-                </div>
-              </div>
-
-              <!-- Paso 3: Resultados -->
-              <div id="step3" class="step-container d-none">
-                <h5 class="text-primary mb-3">
-                  Paso 3: Resultados del procesamiento
-                </h5>
-
-                <div class="alert alert-success" id="resultAlert">
-                  <h6 class="alert-heading">¡Procesamiento exitoso!</h6>
-                  <p class="mb-0">
-                    Registros procesados: <strong id="recordsCount">0</strong>
-                  </p>
-                </div>
-
-                <div class="card mb-3">
-                  <div class="card-header">
-                    <strong>Ejemplo de SQL generado:</strong>
-                  </div>
-                  <div class="card-body">
-                    <code
-                      id="sqlExample"
-                      class="d-block bg-light p-3 rounded"
-                    ></code>
-                  </div>
-                </div>
-
-                <div class="card mb-3">
-                  <div class="card-header">
-                    <strong>Ejemplo de tupla (primera fila):</strong>
-                  </div>
-                  <div class="card-body">
-                    <code
-                      id="tupleExample"
-                      class="d-block bg-light p-3 rounded"
-                    ></code>
-                  </div>
-                </div>
-
-                <div class="card mb-3">
-                  <div class="card-header">
-                    <strong>Preview de tuplas (primeras 10):</strong>
-                  </div>
-                  <div
-                    class="card-body"
-                    style="max-height: 300px; overflow-y: auto"
-                  >
-                    <pre id="tuplasPreview" class="mb-0"></pre>
-                  </div>
-                </div>
-
-                <div class="mt-3">
-                  <button class="btn btn-secondary me-2" id="backBtn2">
-                    <i class="bi bi-arrow-left"></i> Volver
-                  </button>
-                  <button class="btn btn-primary" id="insertBtn">
-                    <i class="bi bi-database"></i> Insertar en Base de Datos
-                  </button>
-                </div>
-              </div>
-
-              <!-- Spinner de carga -->
-              <div id="loadingSpinner" class="text-center d-none my-4">
-                <div class="spinner-border text-primary" role="status">
-                  <span class="visually-hidden">Cargando...</span>
-                </div>
-                <p class="mt-2">Procesando...</p>
-              </div>
-            </div>
-          </div>
+<!-- PASO 3 -->
+<section class="panel" data-step="3" hidden>
+  <div class="grid-main">
+    <div class="card">
+      <div class="card-h"><div><h3>Datos listos</h3><small><b id="recordsCount">0</b> registros · <span id="colsCount">0</span> columnas</small></div></div>
+      <div class="card-b" id="reviewTabs">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" aria-controls="tabSql"><i class="bi bi-code-slash"></i> SQL</button>
+          <button role="tab" aria-selected="false" aria-controls="tabTuples"><i class="bi bi-braces"></i> Tuplas</button>
         </div>
+        <div id="tabSql"><pre class="code" id="sqlExample"></pre><p class="hint" style="margin:10px 0 0">Consulta parametrizada; los valores viajan separados del SQL.</p></div>
+        <div id="tabTuples" hidden><pre class="code" id="tuplasPreview"></pre><p class="hint" style="margin:10px 0 0">Mostrando hasta las primeras 100 tuplas.</p></div>
       </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-      let currentFilename = "";
-      let availableColumns = [];
-      let processedData = null;
+    <div class="card">
+      <div class="card-h"><div><h3>Destino</h3><small>Dónde guardar los datos</small></div></div>
+      <div class="card-b">
+        <div class="field" style="margin-bottom:16px">
+          <label for="tableName">Nombre de la tabla</label>
+          <input class="input mono" id="tableName" value="mi_tabla" autocomplete="off" spellcheck="false">
+          <span class="hint">Se crea automáticamente si no existe.</span>
+        </div>
 
-      const formatAsPythonTuple = (arr) => {
-        // 1. Convierte el array JS a una string JSON (ej: "[1, "a", null]")
-        let jsonString = JSON.stringify(arr);
-        // 2. Reemplaza corchetes por paréntesis
-        let tupleString = jsonString.replace("[", "(").replace("]", ")");
+        {% include '_connection.html' %}
+        <div class="divider"></div>
+        <div id="resultBox" class="callout ok" hidden><i class="bi bi-check-circle-fill"></i><div id="resultText"></div></div>
+        <button class="btn btn-primary btn-lg" id="insertBtn" style="width:100%"><i class="bi bi-database-fill-up"></i> Insertar en la base de datos</button>
+      </div>
+    </div>
+  </div>
+  <div class="actions"><button class="btn btn-ghost" id="backBtn2"><i class="bi bi-arrow-left"></i> Cambiar columnas</button></div>
+</section>
+{% endblock %}
 
-        // 3. Añade la coma obligatoria si es una tupla de un solo elemento
-        if (arr.length === 1 && !tupleString.endsWith(",)")) {
-          // Cuidado: si el array es ['a'], la string será "(\"a\")".
-          // Debemos insertar la coma antes del paréntesis de cierre.
-          tupleString = tupleString.slice(0, -1) + "),";
-        }
+{% block scripts %}
+<script>
+const go = createSteps(3);
+let currentFilename = '', processed = null;
 
-        return tupleString;
-      };
+/* Paso 1 */
+initDropzone($('#drop'), (f) => { $('#uploadBtn').disabled = !f; });
+$('#uploadBtn').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+  const file = $('#excelFile').files[0];
+  const form = new FormData(); form.append('file', file);
+  try {
+    const d = await api('/upload', { form });
+    currentFilename = d.filename;
+    $('#fileLabel').textContent = d.filename;
+    $('#totalRows').textContent = d.total_rows.toLocaleString('es');
+    $('#columnsContainer').innerHTML = d.columns.map((c, i) =>
+      `<label class="chip"><input type="checkbox" class="column-checkbox" value="${esc(c)}" checked><span>${esc(c)}</span></label>`).join('');
+    $$('.column-checkbox').forEach((cb) => cb.addEventListener('change', refreshSelection));
+    renderPreview(d.columns, d.preview); refreshSelection(); go(2);
+  } catch (err) { toast(err.message, 'err'); }
+}));
 
-      // Paso 1: Subir archivo
-      document
-        .getElementById("uploadBtn")
-        .addEventListener("click", async () => {
-          const fileInput = document.getElementById("excelFile");
-          const file = fileInput.files[0];
+function selected() { return $$('.column-checkbox:checked').map((c) => c.value); }
+function refreshSelection() {
+  const sel = selected(); $('#selCount').textContent = sel.length;
+  const cols = $$('.column-checkbox').map((c) => c.value);
+  $$('#previewTable th, #previewTable td').forEach((el) => el.classList.toggle('off', !sel.includes(cols[el.cellIndex])));
+  $('#processBtn').disabled = !sel.length;
+}
+$('#selAll').onclick = () => { $$('.column-checkbox').forEach((c) => (c.checked = true)); refreshSelection(); };
+$('#selNone').onclick = () => { $$('.column-checkbox').forEach((c) => (c.checked = false)); refreshSelection(); };
+function renderPreview(cols, rows) {
+  $('#previewTable thead').innerHTML = '<tr>' + cols.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  $('#previewTable tbody').innerHTML = rows.map((r) => '<tr>' + cols.map((c) => `<td>${esc(r[c])}</td>`).join('') + '</tr>').join('');
+}
 
-          if (!file) {
-            alert("Por favor selecciona un archivo");
-            return;
-          }
+/* Paso 2 → 3 */
+const pyTuple = (arr) => { const s = JSON.stringify(arr).replace(/^\[/, '(').replace(/\]$/, ')'); return arr.length === 1 ? s.slice(0, -1) + ',)' : s; };
+function renderSql() {
+  if (!processed) return;
+  const t = $('#tableName').value.trim() || 'mi_tabla', cols = processed.columns;
+  $('#sqlExample').innerHTML = `<span class="k">INSERT INTO</span> ${esc(t)} (${cols.map(esc).join(', ')})\n<span class="k">VALUES</span> (${cols.map(() => '?').join(', ')});`;
+}
+$('#tableName').addEventListener('input', renderSql);
+$('#processBtn').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+  try {
+    processed = await api('/process', { json: { filename: currentFilename, columns: selected() } });
+    $('#recordsCount').textContent = processed.total_rows.toLocaleString('es');
+    $('#colsCount').textContent = processed.columns.length;
+    $('#tuplasPreview').textContent = processed.tuplas.slice(0, 100).map(pyTuple).join(',\n');
+    $('#resultBox').hidden = true; renderSql(); go(3);
+  } catch (err) { toast(err.message, 'err'); }
+}));
+$('#backBtn').onclick = () => go(1);
+$('#backBtn2').onclick = () => go(2);
+initTabs($('#reviewTabs'));
 
-          const formData = new FormData();
-          formData.append("file", file);
+/* Conexión */
+const connection = initConnection();
+const getConnection = connection.get;
 
-          showLoading(true);
-
-          try {
-            const response = await fetch("/upload", {
-              method: "POST",
-              body: formData,
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-              currentFilename = data.filename;
-              availableColumns = data.columns;
-
-              document.getElementById("totalRows").textContent =
-                data.total_rows;
-
-              // Crear checkboxes para columnas
-              const container = document.getElementById("columnsContainer");
-              container.innerHTML = "";
-              data.columns.forEach((col) => {
-                const div = document.createElement("div");
-                div.className = "form-check";
-                div.innerHTML = `
-                            <input class="form-check-input column-checkbox" type="checkbox" value="${col}" id="col_${col}" checked>
-                            <label class="form-check-label" for="col_${col}">${col}</label>
-                        `;
-                container.appendChild(div);
-              });
-
-              // Mostrar preview
-              showPreview(data.columns, data.preview);
-
-              // Cambiar a paso 2
-              showStep(2);
-            } else {
-              alert("Error: " + data.error);
-            }
-          } catch (error) {
-            alert("Error al subir el archivo: " + error.message);
-          } finally {
-            showLoading(false);
-          }
-        });
-
-      // Paso 2: Procesar datos
-      document
-        .getElementById("processBtn")
-        .addEventListener("click", async () => {
-          const selectedColumns = Array.from(
-            document.querySelectorAll(".column-checkbox:checked")
-          ).map((cb) => cb.value);
-
-          if (selectedColumns.length === 0) {
-            alert("Debes seleccionar al menos una columna");
-            return;
-          }
-
-          showLoading(true);
-
-          try {
-            const response = await fetch("/process", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                filename: currentFilename,
-                columns: selectedColumns,
-              }),
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-              processedData = data;
-              document.getElementById("recordsCount").textContent =
-                data.total_rows;
-              document.getElementById(
-                "sqlExample"
-              ).textContent = `INSERT INTO tabla (${data.columns.join(
-                ", "
-              )}) VALUES (${data.columns.map(() => "?").join(", ")})`;
-              document.getElementById("tupleExample").textContent =
-                JSON.stringify(data.sample_tuple, null, 2);
-
-              document.getElementById("tuplasPreview").textContent = data.tuplas
-                .slice(0, 1000)
-                .map((t) => formatAsPythonTuple(t))
-                .join(",\n");
-
-              showStep(3);
-            } else {
-              alert("Error: " + data.error);
-            }
-          } catch (error) {
-            alert("Error al procesar datos: " + error.message);
-          } finally {
-            showLoading(false);
-          }
-        });
-
-      // Insertar en BD
-      document
-        .getElementById("insertBtn")
-        .addEventListener("click", async () => {
-          const selectedColumns = Array.from(
-            document.querySelectorAll(".column-checkbox:checked")
-          ).map((cb) => cb.value);
-          const tableName = document.getElementById("tableName").value;
-
-          if (
-            confirm(
-              `¿Estás seguro de insertar ${processedData.total_rows} registros en la tabla "${tableName}"?`
-            )
-          ) {
-            showLoading(true);
-
-            try {
-              const response = await fetch("/insert-db", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  filename: currentFilename,
-                  columns: selectedColumns,
-                  table_name: tableName,
-                }),
-              });
-
-              const data = await response.json();
-
-              if (data.success) {
-                alert(data.message);
-              } else {
-                alert("Error: " + data.error);
-              }
-            } catch (error) {
-              alert("Error al insertar en BD: " + error.message);
-            } finally {
-              showLoading(false);
-            }
-          }
-        });
-
-      // Botones de navegación
-      document
-        .getElementById("backBtn")
-        .addEventListener("click", () => showStep(1));
-      document
-        .getElementById("backBtn2")
-        .addEventListener("click", () => showStep(2));
-
-      // Funciones auxiliares
-      function showStep(step) {
-        document
-          .querySelectorAll(".step-container")
-          .forEach((el) => el.classList.add("d-none"));
-        document.getElementById(`step${step}`).classList.remove("d-none");
-      }
-
-      function showLoading(show) {
-        document
-          .getElementById("loadingSpinner")
-          .classList.toggle("d-none", !show);
-      }
-
-      function showPreview(columns, data) {
-        const table = document.getElementById("previewTable");
-        const thead = table.querySelector("thead");
-        const tbody = table.querySelector("tbody");
-
-        thead.innerHTML =
-          "<tr>" + columns.map((col) => `<th>${col}</th>`).join("") + "</tr>";
-        tbody.innerHTML = data
-          .map(
-            (row) =>
-              "<tr>" +
-              columns.map((col) => `<td>${row[col] ?? ""}</td>`).join("") +
-              "</tr>"
-          )
-          .join("");
-      }
-    </script>
-  </body>
-</html>
+/* Insertar */
+$('#insertBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const table = $('#tableName').value.trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(table)) return toast('Nombre de tabla inválido: usa letras, números y guion bajo.', 'err');
+  const ok = await confirmDialog({ title: 'Insertar registros', message: `Se insertarán ${processed.total_rows.toLocaleString('es')} registros en la tabla "${table}".`, okText: 'Insertar' });
+  if (!ok) return;
+  withBusy(btn, async () => {
+    try {
+      const d = await api('/insert-db', { json: { filename: currentFilename, columns: processed.columns, table_name: table, connection: getConnection() } });
+      $('#resultText').innerHTML = '<b>Listo.</b> ' + esc(d.message); $('#resultBox').hidden = false;
+      toast(d.message, 'ok');
+    } catch (err) { toast(err.message, 'err', 7000); }
+  });
+});
+</script>
+{% endblock %}

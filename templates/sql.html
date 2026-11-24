@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% block title %}Script SQL{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Ejecutar script SQL</h1>
+  <p>Pega o carga un script completo. Se divide en sentencias y puede traducirse automáticamente entre PostgreSQL, MySQL, SQLite, SQL Server y Oracle.</p>
+</header>
+
+<div class="sql-layout">
+  <!-- Columna principal: editor -->
+  <div class="stack">
+    <div class="card">
+      <div class="card-h">
+        <div class="toolbar" style="width:100%">
+          <button class="btn btn-ghost btn-sm" id="loadBtn"><i class="bi bi-folder2-open"></i> Cargar .sql</button>
+          <button class="btn btn-ghost btn-sm" id="sampleBtn"><i class="bi bi-magic"></i> Ejemplo</button>
+          <button class="btn btn-ghost btn-sm" id="clearBtn"><i class="bi bi-eraser"></i> Limpiar</button>
+          <input type="file" id="sqlFile" accept=".sql,.txt,text/plain" hidden>
+          <span class="spacer"></span>
+          <label class="tb-field" for="srcDialect">Sintaxis del script
+            <select class="select" id="srcDialect">
+              <option value="auto">Igual que el destino</option>
+              <option value="mysql">MySQL / MariaDB</option>
+              <option value="postgresql">PostgreSQL</option>
+              <option value="sqlite">SQLite</option>
+              <option value="mssql">SQL Server (T-SQL)</option>
+              <option value="oracle">Oracle</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="card-b">
+        <div class="editor" id="editor">
+          <div class="gutter" id="gutter">1</div>
+          <textarea id="script" spellcheck="false" autocomplete="off" autocapitalize="off"
+            placeholder="-- Pega aquí tu script SQL, o arrastra un archivo .sql&#10;CREATE TABLE clientes (id INT PRIMARY KEY, nombre VARCHAR(80));&#10;INSERT INTO clientes VALUES (1, 'Ana');&#10;SELECT * FROM clientes;"></textarea>
+        </div>
+        <div class="analysis" id="analysis"><span class="muted small">Escribe o pega un script para analizarlo.</span></div>
+        <details id="stmtWrap" hidden style="margin-top:12px">
+          <summary class="small" style="cursor:pointer;font-weight:600;color:var(--brand)">Ver sentencias detectadas</summary>
+          <div class="stmts" id="stmts"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Columna lateral: conexión + ejecución -->
+  <aside class="sql-side">
+    <div class="card"><div class="card-b">{% include '_connection.html' %}</div></div>
+    <div class="card">
+      <div class="card-h"><h3>Ejecución</h3></div>
+      <div class="card-b stack" style="gap:10px">
+        <label class="mode-opt"><input type="radio" name="mode" value="transaction" checked>
+          <div><b>Todo o nada</b><span>Una transacción. Si algo falla se revierte todo.</span></div></label>
+        <label class="mode-opt"><input type="radio" name="mode" value="continue">
+          <div><b>Sentencia a sentencia</b><span>Confirma cada una y continúa aunque alguna falle.</span></div></label>
+        <button class="btn btn-primary btn-lg" id="runBtn" style="width:100%;margin-top:6px" disabled><i class="bi bi-play-fill"></i> Ejecutar script</button>
+        <span class="hint" style="text-align:center">Atajo: <kbd class="mono">Ctrl</kbd> + <kbd class="mono">Enter</kbd></span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- Resultados -->
+<section id="results" hidden style="margin-top:28px">
+  <h2 style="font-size:22px;margin-bottom:14px">Resultados</h2>
+  <div class="res-sum" id="resSum"></div>
+  <div id="resList"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const connection = initConnection();
+const ta = $('#script'), gutter = $('#gutter'), src = $('#srcDialect');
+let parsed = [], parseTimer = null, parseSeq = 0;
+
+const SAMPLES = {
+  postgresql: `-- PostgreSQL
+CREATE TABLE IF NOT EXISTS clientes (
+  id SERIAL PRIMARY KEY,
+  nombre VARCHAR(80) NOT NULL,
+  creado TIMESTAMPTZ DEFAULT now()
+);
+INSERT INTO clientes (nombre) VALUES ('Ana'), ('Luis');
+SELECT * FROM clientes WHERE nombre ILIKE '%a%';`,
+  mysql: `-- MySQL / MariaDB
+CREATE TABLE IF NOT EXISTS \`clientes\` (
+  \`id\` INT AUTO_INCREMENT PRIMARY KEY,
+  \`nombre\` VARCHAR(80) NOT NULL,
+  \`creado\` DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO \`clientes\` (\`nombre\`) VALUES ('Ana'), ('Luis');
+SELECT * FROM \`clientes\` LIMIT 10;`,
+  sqlite: `-- SQLite
+CREATE TABLE IF NOT EXISTS clientes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre TEXT NOT NULL,
+  creado TEXT DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO clientes (nombre) VALUES ('Ana'), ('Luis');
+SELECT * FROM clientes;`,
+  mssql: `-- SQL Server (T-SQL)
+CREATE TABLE clientes (
+  id INT IDENTITY(1,1) PRIMARY KEY,
+  nombre NVARCHAR(80) NOT NULL
+);
+GO
+INSERT INTO clientes (nombre) VALUES (N'Ana'), (N'Luis');
+SELECT TOP 10 * FROM clientes;`,
+  oracle: `-- Oracle
+CREATE TABLE clientes (
+  id NUMBER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  nombre VARCHAR2(80) NOT NULL
+);
+INSERT INTO clientes (nombre) VALUES ('Ana');
+SELECT * FROM clientes FETCH FIRST 10 ROWS ONLY;`,
+};
+const norm = (e) => ({ postgres: 'postgresql', mariadb: 'mysql', tsql: 'mssql' }[e] || e);
+const effectiveSource = () => (src.value === 'auto' ? norm(connection.engine()) : src.value);
+
+/* Editor: números de línea, tab, atajos, drag & drop */
+function syncGutter() {
+  const n = ta.value.split('\n').length;
+  gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+  gutter.scrollTop = ta.scrollTop;
+}
+ta.addEventListener('scroll', () => (gutter.scrollTop = ta.scrollTop));
+ta.addEventListener('input', () => { syncGutter(); schedule(); });
+ta.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('  ', s, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#runBtn').click(); }
+});
+function setScript(text) { ta.value = text; syncGutter(); schedule(0); }
+async function loadFile(f) {
+  if (!f) return;
+  if (f.size > 2e6) return toast('El archivo supera 2 MB.', 'err');
+  setScript(await f.text()); toast(`Cargado ${f.name} (${fmtBytes(f.size)})`, 'ok');
+}
+$('#loadBtn').onclick = () => $('#sqlFile').click();
+$('#sqlFile').onchange = (e) => { loadFile(e.target.files[0]); e.target.value = ''; };
+const ed = $('#editor');
+['dragenter', 'dragover'].forEach((e) => ed.addEventListener(e, (ev) => { ev.preventDefault(); ed.classList.add('drag'); }));
+['dragleave', 'drop'].forEach((e) => ed.addEventListener(e, (ev) => { ev.preventDefault(); ed.classList.remove('drag'); }));
+ed.addEventListener('drop', (ev) => loadFile(ev.dataTransfer.files[0]));
+$('#clearBtn').onclick = () => { setScript(''); ta.focus(); };
+$('#sampleBtn').onclick = () => { setScript(SAMPLES[effectiveSource()] || SAMPLES.postgresql); };
+src.addEventListener('change', () => schedule(0));
+connection.onChange(() => schedule());
+
+/* Análisis (división + traducción) */
+function schedule(ms = 450) { clearTimeout(parseTimer); parseTimer = setTimeout(analyze, ms); }
+async function analyze() {
+  const script = ta.value, seq = ++parseSeq;
+  if (!script.trim()) { parsed = []; renderAnalysis(); return; }
+  try {
+    const d = await api('/sql/parse', { json: { script, source: src.value, target: connection.engine() } });
+    if (seq !== parseSeq) return;
+    parsed = d.statements;
+  } catch (err) { parsed = []; }
+  renderAnalysis();
+}
+function renderAnalysis() {
+  const box = $('#analysis'), wrap = $('#stmtWrap');
+  $('#runBtn').disabled = !parsed.length;
+  if (!parsed.length) { box.innerHTML = '<span class="muted small">Escribe o pega un script para analizarlo.</span>'; wrap.hidden = true; return; }
+  const counts = {}; parsed.forEach((s) => (counts[s.type] = (counts[s.type] || 0) + 1));
+  const tr = parsed.filter((s) => s.translated).length, dest = parsed.filter((s) => s.destructive).length, warn = parsed.filter((s) => s.warn).length;
+  box.innerHTML = `<span class="pill ok"><b>${parsed.length}</b> sentencia${parsed.length > 1 ? 's' : ''}</span>` +
+    Object.entries(counts).map(([t, n]) => `<span class="tchip">${esc(t)} <b>${n}</b></span>`).join('') +
+    (tr ? `<span class="pill info"><i class="bi bi-translate"></i> ${tr} traducida${tr > 1 ? 's' : ''}</span>` : '') +
+    (dest ? `<span class="tchip warn"><i class="bi bi-exclamation-triangle-fill"></i> ${dest} destructiva${dest > 1 ? 's' : ''}</span>` : '') +
+    (warn ? `<span class="tchip warn"><i class="bi bi-exclamation-circle"></i> ${warn} sin traducir</span>` : '');
+  wrap.hidden = false;
+  $('#stmts').innerHTML = parsed.map((s) => {
+    const cls = s.destructive ? 'dest' : s.type === 'SELECT' ? 'sel' : '';
+    const tags = (s.translated ? '<span class="pill info">traducida</span>' : '') + (s.destructive ? '<span class="pill err">destructiva</span>' : '') + (s.warn ? '<span class="pill err">sin traducir</span>' : '');
+    const body = s.translated
+      ? `<div class="cmp"><div><small>Original</small><pre class="code">${esc(s.original)}</pre></div><div><small>Se ejecutará</small><pre class="code">${esc(s.sql)}</pre></div></div>`
+      : `<pre class="code">${esc(s.sql)}</pre>` + (s.warn ? `<p class="hint" style="margin:8px 0 0">${esc(s.warn)}</p>` : '');
+    return `<details class="stmt"><summary><span class="num" style="width:auto">${s.index}</span><span class="ttype ${cls}">${esc(s.type)}</span><span class="sq">${esc(s.sql.replace(/\s+/g, ' '))}</span>${tags}</summary><div class="body">${body}</div></details>`;
+  }).join('');
+}
+
+/* Ejecución */
+$('#runBtn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget; if (btn.disabled) return;
+  clearTimeout(parseTimer); await analyze();
+  if (!parsed.length) return;
+  const mode = $('input[name=mode]:checked').value, dest = parsed.filter((s) => s.destructive).length;
+  const msg = `Se ejecutarán ${parsed.length} sentencia${parsed.length > 1 ? 's' : ''} en modo «${mode === 'transaction' ? 'todo o nada' : 'sentencia a sentencia'}».` +
+    (dest ? `\n\n⚠ ${dest} sentencia${dest > 1 ? 's son destructivas' : ' es destructiva'} (DROP, TRUNCATE o DELETE/UPDATE sin WHERE). No se podrá deshacer en modo sentencia a sentencia.` : '');
+  if (!(await confirmDialog({ title: dest ? 'Script con operaciones destructivas' : 'Ejecutar script', message: msg, okText: 'Ejecutar' }))) return;
+  withBusy(btn, async () => {
+    try {
+      const d = await api('/sql/run', { json: { script: ta.value, source: src.value, mode, connection: connection.get() } });
+      renderResults(d);
+      $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { toast(err.message, 'err', 9000); }
+  });
+});
+
+const cellHtml = (v) => (v === null ? '<span class="muted">NULL</span>' : esc(v));
+function renderResults(d) {
+  const s = d.summary;
+  $('#results').hidden = false;
+  $('#resSum').innerHTML =
+    `<span class="pill info mono">${esc(d.dialect)}</span>` +
+    `<span class="pill ok"><i class="bi bi-check-circle-fill"></i> ${s.ok} correcta${s.ok !== 1 ? 's' : ''}</span>` +
+    (s.errors ? `<span class="pill err"><i class="bi bi-x-circle-fill"></i> ${s.errors} con error</span>` : '') +
+    (s.skipped ? `<span class="pill"><i class="bi bi-skip-forward"></i> ${s.skipped} omitida${s.skipped > 1 ? 's' : ''}</span>` : '') +
+    `<span class="pill"><i class="bi bi-stopwatch"></i> ${s.ms} ms</span>` +
+    (d.committed ? '<span class="pill ok"><i class="bi bi-database-check"></i> Cambios confirmados</span>' : '<span class="pill err"><i class="bi bi-arrow-counterclockwise"></i> Revertido: no se guardó nada</span>');
+  $('#resList').innerHTML = d.results.map((r) => {
+    const icon = r.status === 'ok' ? '<i class="bi bi-check-circle-fill st ok-i"></i>' : r.status === 'error' ? '<i class="bi bi-x-circle-fill st err-i"></i>' : '<i class="bi bi-dash-circle st sk-i"></i>';
+    let body = '';
+    if (r.status === 'error') body = `<div class="errbox">${esc(r.error)}</div>`;
+    else if (r.status === 'skipped') body = '<p class="rowinfo">Omitida porque una sentencia anterior falló.</p>';
+    else if (r.columns) body = `<div class="tbl-wrap"><table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+      (r.rows.length ? r.rows.map((row) => `<tr>${row.map((v) => `<td>${cellHtml(v)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${r.columns.length}"><div class="empty">Sin filas</div></td></tr>`) +
+      `</tbody></table></div><p class="rowinfo">${r.rows.length} fila${r.rows.length !== 1 ? 's' : ''}${r.truncated ? ' (mostrando las primeras 200)' : ''}</p>`;
+    else body = `<p class="rowinfo">${r.rowcount != null ? r.rowcount + ' fila' + (r.rowcount !== 1 ? 's' : '') + ' afectada' + (r.rowcount !== 1 ? 's' : '') : 'Ejecutada correctamente'}.</p>`;
+    const open = r.status === 'error' || r.columns ? 'open' : '';
+    return `<details class="res ${r.status}" ${open}><summary>${icon}<span class="ttype ${r.type === 'SELECT' ? 'sel' : ''}">${esc(r.type)}</span><span class="sq">${esc(r.sql.replace(/\s+/g, ' '))}</span><span class="muted small mono">${r.ms ?? ''}${r.ms != null ? ' ms' : ''}</span></summary><div class="rb">${body}</div></details>`;
+  }).join('');
+  toast(d.committed ? 'Script ejecutado y confirmado' : 'El script falló y se revirtió', d.committed ? 'ok' : 'err');
+}
+syncGutter();
+</script>
+{% endblock %}
